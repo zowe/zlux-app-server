@@ -13,7 +13,9 @@ permissions:
 
 jobs:
   build-core:
-    uses: zowe/zlux-build/.github/workflows/build-core.yml@v3.x/staging
+    #uses: zowe/zlux-build/.github/workflows/build-core.yml@v3.x/staging
+    
+    uses: zowe/zlux-build/.github/workflows/build-core.yml@zhou/test-zowe-actions-zlux-build
     secrets: inherit
     with:
       SOURCE_REPO: zlux-app-server

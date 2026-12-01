@@ -19,7 +19,7 @@ unset ENV             # just in case, as it can cause unexpected output
 dir=$(cd `dirname $0` && pwd)
 . $dir/utils/plugin-utils.sh
 
-if [ -d "$1" ]; then
+if [ -d "$1" ]; then 
   arg_path="true"
   app_path=$(cd "$1"; pwd)  
 else

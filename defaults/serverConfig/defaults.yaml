@@ -21,6 +21,8 @@ components:
       http: "${{ function a() {
                 if (components['app-server'].zowe?.network?.server?.tls?.attls === true) {
                   return { 'port': components['app-server'].port || Number(7556)};
+                } else if (components['app-server'].zowe?.network?.server?.tls?.attls === false) {
+                  return undefined;
                 } else if (zowe.network?.server?.tls?.attls === true) {
                   return { 'port': components['app-server'].port || Number(7556)};
                 } else {
@@ -33,9 +35,13 @@ components:
                           if (components['app-server'].zowe?.network?.server?.listenAddresses) {
                             addresses = components['app-server'].zowe.network.server.listenAddresses;
                           } else if (zowe.network?.server?.listenAddresses) {
-                            addresses = zowe.network.server.listenAddresses;
+                            if (zowe.network.server.listenAddresses.length == 1 && zowe.network.server.listenAddresses[0] == '0.0.0.0') {
+                              addresses = ['::'];
+                            } else {
+                              addresses = zowe.network.server.listenAddresses;
+                            }
                           } else {
-                            addresses = ['0.0.0.0'];
+                            addresses = ['::'];
                           }
                           if (process.env.ZOWE_LOOPBACK_ADDRESS && process.env.BIND_TO_LOOPBACK == 'true') {
                               return [ process.env.ZOWE_LOOPBACK_ADDRESS ].concat(addresses);
@@ -44,6 +50,10 @@ components:
         port: "${{ function a(){
                      if (components['app-server'].zowe?.network?.server?.tls?.attls === true) {
                        return undefined;
+                     } else if (components['app-server'].zowe?.network?.server?.tls?.attls === false) {
+                       return process.env.ZWED_SERVER_HTTPS_PORT ? Number(process.env.ZWED_SERVER_HTTPS_PORT) 
+                              : components['app-server'].port ? components['app-server'].port 
+                              : Number(7556);
                      } else if (zowe?.network?.server?.tls?.attls === true) {
                        return undefined;
                      } else if (process.env.ZWED_SERVER_HTTPS_PORT) {
@@ -68,6 +78,24 @@ components:
                              } else {
                                return [ "../defaults/serverConfig/zlux.keystore.cer" ]; } };
                         a() }}'
+        clientKeys: '${{ function a() {
+                           if (zowe.certificate?.keystore?.type && zowe.certificate.keystore.type.match("JCE.*KS")
+                               && zowe.certificate?.keystore?.clientCertificateAlias) {
+                             return [ zowe.certificate.keystore.file+"&"+zowe.certificate.keystore.clientCertificateAlias ];
+                           } else if (zowe.certificate?.pem?.clientKey) {
+                             return [ zowe.certificate.pem.clientKey ];
+                           } else {
+                             return undefined; } };
+                      a() }}'
+        clientCertificates: '${{ function a() {
+                                   if (zowe.certificate?.keystore?.type && zowe.certificate.keystore.type.match("JCE.*KS")
+                                       && zowe.certificate?.keystore?.clientCertificateAlias) {
+                                     return [ zowe.certificate.keystore.file+"&"+zowe.certificate.keystore.clientCertificateAlias ];
+                                   } else if (zowe.certificate?.pem?.clientCertificate) {
+                                     return [ zowe.certificate.pem.clientCertificate ];
+                                   } else {
+                                     return undefined; } };
+                              a() }}'
         certificateAuthorities: '${{ function a() {
                                        if (zowe.certificate?.truststore?.type && zowe.certificate.truststore.type.match("JCE.*KS")) {
                                           return [ zowe.certificate.truststore.file ];
@@ -128,6 +156,9 @@ components:
                               } else {
                                 return ["https://"+zowe.externalDomains[0]+":"+components.discovery.port+"/eureka/"] } };
                           a() }}'
+          # Only used when zowe.verifyCertificates is DISABLED, as APIML then protects /eureka with basic auth instead of client certificates
+          userid: '${{ components.discovery?.apiml?.discovery?.userid || components.apiml?.apiml?.discovery?.userid || "eureka" }}'
+          password: '${{ components.discovery?.apiml?.discovery?.password || components.apiml?.apiml?.discovery?.password || "password" }}'
           # usually, externalDomains is where gateway is. But on containers, this isnt accessible to containers, so
           # HACK: special var ZWE_GATEWAY_HOST is used instead
           gatewayHostname: '${{ function a() {
@@ -149,11 +180,23 @@ components:
           cachingService:
             enabled: ${{ components['app-server'].node.mediationLayer.enabled && (components.apiml?.enabled || components['caching-service']?.enabled) }}
         enabled: ${{ components.apiml?.enabled || (components.gateway?.enabled && components.discovery?.enabled) }}
+        static: false
       headers:
         X-frame-Options:
           override: true
           value: sameorigin
+      loginRateLimit:
+        enabled: true
+        maxAttempts: 5
+        windowMS: 60000
+        lockoutMS: 5000
+        lockoutBackoffMultiplier: 5
+        maxLockoutMS: 1800000
+        trackByIP: true
+        trackByUsername: true
       allowInvalidTLSProxy: ${{ zowe.verifyCertificates == 'DISABLED' }}
+      inflate: false
+      development: false
       noChild: false
       noPrompt: false
       productCode: "ZLUX"
@@ -219,6 +262,8 @@ components:
         method: '*'      
       - url: '/saf-auth'
         method: '*'
+      - url: '/passticket'
+        method: 'POST'
       - url: '/password'
         method: '*'
         requiresAuth: false

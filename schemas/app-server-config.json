@@ -45,6 +45,14 @@
             "certificates": {
               "$ref": "#/$defs/certObject"
             },
+            "clientKeys": {
+              "$ref": "#/$defs/certObject",
+              "description": "Key file(s) for outbound client TLS connections. When set alongside clientCertificates, these are used instead of the server keys for client connections, allowing server and client certificates to differ."
+            },
+            "clientCertificates": {
+              "$ref": "#/$defs/certObject",
+              "description": "Certificate file(s) for outbound client TLS connections. When set alongside clientKeys, these are used instead of the server certificates for client connections, allowing server and client certificates to differ."
+            },
             "certificateAuthorities": {
               "$ref": "#/$defs/certObject"
             },
@@ -116,6 +124,11 @@
             }
           }
         },
+        "development": {
+          "type": "boolean",
+          "description": "Enables development mode, which allows features intended only for development and testing, such as the trivial-auth plugin. These features reduce security and must not be enabled in production.",
+          "default": false
+        },
         "mediationLayer": {
           "type": "object",
           "description": "Properties relating to how the app-server should interact with and find the API Mediation Layer components",
@@ -136,6 +149,16 @@
                     "type": "string",
                     "pattern": "https:\/\/.*:[0-9].*\/eureka\/"
                   }
+                },
+                "userid": {
+                  "type": "string",
+                  "description": "Userid for basic authentication against the Zowe Discovery service eureka endpoints. Only used when zowe.verifyCertificates is DISABLED. Must match the discovery service's apiml.discovery.userid",
+                  "default": "eureka"
+                },
+                "password": {
+                  "type": "string",
+                  "description": "Password for basic authentication against the Zowe Discovery service eureka endpoints. Only used when zowe.verifyCertificates is DISABLED. Must match the discovery service's apiml.discovery.password",
+                  "default": "password"
                 },
                 "gatewayHostname": {
                   "type": "string",
@@ -192,6 +215,11 @@
               "type": "boolean",
               "description": "Enable API Mediation Layer onboarding and SSO capability",
               "default": false
+            },
+            "static": {
+              "type": "boolean",
+              "description": "Controls whether the app-server static APIML registration definition is written to the Zowe workspace api-mediation/api-defs directory during configure. When true, the app-server is registered with the API Mediation Layer via a static definition file.",
+              "default": false
             }
           }
         },
@@ -223,9 +251,66 @@
           "description": "Controls if app-server should call one REST API from another by using a network call over a loopback address, or issue the request internal to the server by mimicking a network request",
           "default": false
         },
+        "loginRateLimit": {
+          "type": "object",
+          "additionalProperties": false,
+          "description": "Throttles repeated failed login attempts on /auth, /gateway/api/v1/auth/login, and /zaas/api/v1/auth/login to slow credential-guessing attacks. This is a secondary defense on top of, not a replacement for, the mainframe's own account lockout policy.",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "Turns login attempt throttling on or off."
+            },
+            "maxAttempts": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 5,
+              "description": "Failed login attempts allowed within windowMS before lockout is triggered."
+            },
+            "windowMS": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 60000,
+              "description": "Rolling window, in milliseconds, over which failed login attempts are counted."
+            },
+            "lockoutMS": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 5000,
+              "description": "Initial lockout duration, in milliseconds, once maxAttempts is reached."
+            },
+            "lockoutBackoffMultiplier": {
+              "type": "number",
+              "minimum": 1,
+              "default": 5,
+              "description": "Multiplier applied to the lockout duration each time the same key is locked out again."
+            },
+            "maxLockoutMS": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 1800000,
+              "description": "Upper bound on lockout duration regardless of backoff escalation."
+            },
+            "trackByIP": {
+              "type": "boolean",
+              "default": true,
+              "description": "Maintain a failed-attempt counter per source IP address."
+            },
+            "trackByUsername": {
+              "type": "boolean",
+              "default": true,
+              "description": "Maintain a failed-attempt counter per normalized (uppercased) username."
+            }
+          }
+        },
         "allowInvalidTLSProxy": {
           "type": "boolean",
           "description": "This boolean sets the inverse value of the nodeJS attribute 'rejectUnauthorized' on any TLS operation within the server. It will allow connections with certificates that cannot be validated for one reason or another.",
+          "default": false
+        },
+        "inflate": {
+          "type": "boolean",
+          "description": "When true, the server decompresses (gzip/deflate) HTTP request bodies that arrive with a Content-Encoding header before parsing them. When false, such requests are rejected with HTTP 415. Compressed request bodies are unusual, so leave this disabled unless a client is known to send them.",
           "default": false
         },
         "childProcesses": {
